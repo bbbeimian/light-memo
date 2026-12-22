@@ -122,7 +122,13 @@ function renderList() {
   if (dones.length > 0) {
     const divider = document.createElement("div");
     divider.className = "section-divider";
-    divider.textContent = `已完成 (${dones.length})`;
+    const label = document.createElement("span");
+    label.textContent = "已完成";
+    const countBadge = document.createElement("span");
+    countBadge.className = "badge badge-sm badge-muted";
+    countBadge.textContent = String(dones.length);
+    divider.appendChild(label);
+    divider.appendChild(countBadge);
     els.memoList.appendChild(divider);
     dones.forEach((item) => els.memoList.appendChild(createItemNode(item, true)));
   }
