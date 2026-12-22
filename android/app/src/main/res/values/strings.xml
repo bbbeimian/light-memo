@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">轻便签</string>
+    <string name="widget_label">轻便签 · 待办清单</string>
+    <string name="widget_description">与飞书多维表格实时同步的极简桌面便签，支持桌面直接勾选和一键速记</string>
+    <string name="widget_empty">清空了，此刻很轻松</string>
+</resources>

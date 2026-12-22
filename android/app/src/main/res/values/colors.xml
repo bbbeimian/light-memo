@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="app_bg">#F6F4EE</color>
+    <color name="widget_bg">#EEFBF9F4</color>
+    <color name="widget_border">#181B2028</color>
+    <color name="widget_text">#1B2028</color>
+    <color name="widget_muted">#7C8492</color>
+    <color name="widget_done">#9CA3AF</color>
+    <color name="widget_divider">#141B2028</color>
+    <color name="accent">#2563EB</color>
+    <color name="accent_soft">#1E2563EB</color>
+    <color name="pin">#D97706</color>
+    <color name="sheet_bg">#FFFFFF</color>
+    <color name="input_bg">#F2EFE8</color>
+</resources>
