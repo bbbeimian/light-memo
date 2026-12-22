@@ -1,0 +1,30 @@
+{
+  "feishu": {
+    "app_id": "cli_xxxxxxxxxxxxxxxx",
+    "app_secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "app_token": "bascnxxxxxxxxxxxxxxxxxxxx",
+    "table_id": "tblxxxxxxxxxxxxxx",
+    "fields": {
+      "content": "待办内容",
+      "status": "状态",
+      "pinned": "置顶",
+      "created_at": "创建时间"
+    },
+    "status_values": {
+      "todo": "待办",
+      "done": "已完成",
+      "archived": "已归档"
+    }
+  },
+  "window": {
+    "x": null,
+    "y": null,
+    "width": 270,
+    "height": 360,
+    "mode": "desktop",
+    "opacity": 0.94,
+    "theme": "dark"
+  },
+  "hotkey": "Alt+Q",
+  "sync_interval_seconds": 0
+}

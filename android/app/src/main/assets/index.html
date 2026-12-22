@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<title>轻便签</title>
+<style>
+  :root {
+    --bg: #F6F4EE;
+    --card: #FFFFFF;
+    --card-pressed: #F0EDE5;
+    --text: #1B2028;
+    --muted: #7C8492;
+    --done: #A0A7B4;
+    --border: rgba(27, 32, 40, 0.075);
+    --accent: #2563EB;
+    --accent-soft: rgba(37, 99, 235, 0.11);
+    --pin: #D97706;
+    --pin-soft: rgba(217, 119, 6, 0.11);
+    --danger: #DC2626;
+    --ok: #10B981;
+    --header-bg: rgba(246, 244, 238, 0.9);
+    --input-bg: #FFFFFF;
+    --shadow: 0 2px 10px rgba(27, 32, 40, 0.05);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #11141B;
+      --card: #1B202B;
+      --card-pressed: #232A38;
+      --text: #F2F4F8;
+      --muted: #8690A2;
+      --done: #5C6575;
+      --border: rgba(255, 255, 255, 0.08);
+      --accent: #60A5FA;
+      --accent-soft: rgba(96, 165, 250, 0.16);
+      --pin: #FBBF24;
+      --pin-soft: rgba(251, 191, 36, 0.14);
+      --danger: #F87171;
+      --ok: #34D399;
+      --header-bg: rgba(17, 20, 27, 0.9);
+      --input-bg: #1E2430;
+      --shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "MiSans", "HarmonyOS Sans SC", "PingFang SC", "Roboto", sans-serif;
+    font-size: 15px;
+    overscroll-behavior: none;
+  }
+  .hidden { display: none !important; }
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+    width: 100%;
+    max-width: 720px;
+    margin: 0 auto;
+  }
+
+  /* 顶栏 */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    padding: 12px 16px;
+    background: var(--header-bg);
+    backdrop-filter: blur(18px);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .brand { display: flex; align-items: center; gap: 8px; }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--ok);
+    transition: background 0.25s;
+  }
+  .dot.syncing { background: var(--accent); animation: pulse 1s infinite; }
+  .dot.error { background: var(--danger); }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+  .title { font-size: 19px; font-weight: 700; letter-spacing: -0.2px; }
+  .pill {
+    font-size: 12px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .top-actions { display: flex; align-items: center; gap: 8px; }
+  .chip-btn {
+    border: none;
+    height: 34px;
+    padding: 0 12px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .chip-btn:active { transform: scale(0.95); }
+  .icon-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: var(--shadow);
+    cursor: pointer;
+  }
+  .icon-btn svg { width: 17px; height: 17px; display: block; }
+  .icon-btn:active { transform: scale(0.93); background: var(--card-pressed); }
+  .icon-btn.spinning svg { animation: spin 0.9s linear infinite; }
+  @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+  /* 未配置横幅 */
+  .setup-bar {
+    margin: 10px 14px 0;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 13px;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .setup-bar button {
+    border: none;
+    background: var(--accent);
+    color: #fff;
+    border-radius: 999px;
+    padding: 5px 12px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  /* 列表区 */
+  .list-wrap {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px 14px 18px;
+  }
+  .sync-sub {
+    font-size: 11.5px;
+    color: var(--muted);
+    padding: 0 4px 10px;
+    display: flex;
+    justify-content: space-between;
+  }
+  .card-group { display: flex; flex-direction: column; gap: 8px; }
+  .memo-card {
+    background: var(--card);
+    border-radius: 14px;
+    box-shadow: var(--shadow);
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    min-height: 52px;
+    padding: 4px 6px 4px 4px;
+    transition: opacity 0.2s ease, background 0.14s ease;
+  }
+  .memo-card:active { background: var(--card-pressed); }
+  .memo-card.pinned:not(.done) {
+    border-color: rgba(217, 119, 6, 0.28);
+    background: linear-gradient(90deg, var(--pin-soft) 0%, var(--card) 26%);
+  }
+  .memo-card.done { opacity: 0.72; }
+
+  .check-hit {
+    width: 44px;
+    height: 44px;
+    border: none;
+    background: transparent;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    cursor: pointer;
+  }
+  .check-circle {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 2px solid var(--accent);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #FFF;
+    font-size: 12px;
+    font-weight: 700;
+    transition: all 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .memo-card.pinned:not(.done) .check-circle { border-color: var(--pin); }
+  .memo-card.done .check-circle {
+    border-color: var(--accent);
+    background: var(--accent);
+    transform: scale(0.95);
+  }
+  .memo-body {
+    flex: 1;
+    min-width: 0;
+    padding: 10px 4px;
+    line-height: 1.44;
+    word-break: break-word;
+    font-size: 15.5px;
+  }
+  .memo-card.done .memo-body {
+    color: var(--done);
+    text-decoration: line-through;
+  }
+  .pin-hit {
+    width: 38px;
+    height: 42px;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 16px;
+    opacity: 0.42;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    cursor: pointer;
+  }
+  .pin-hit.active { color: var(--pin); opacity: 1; }
+
+  .sec-label {
+    margin: 18px 6px 8px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .empty {
+    margin-top: 68px;
+    text-align: center;
+    color: var(--muted);
+  }
+  .empty-badge {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 12px;
+  }
+  .empty p { font-size: 14px; }
+
+  /* 底部单手输入栏 */
+  .composer {
+    padding: 10px 14px 12px;
+    background: var(--header-bg);
+    backdrop-filter: blur(18px);
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .composer input {
+    flex: 1;
+    min-width: 0;
+    height: 42px;
+    border-radius: 21px;
+    border: 1px solid var(--border);
+    background: var(--input-bg);
+    color: var(--text);
+    padding: 0 16px;
+    font-size: 15px;
+    outline: none;
+    box-shadow: var(--shadow);
+  }
+  .composer input:focus { border-color: var(--accent); }
+  .send-btn {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    border: none;
+    background: var(--accent);
+    color: #FFF;
+    font-size: 21px;
+    font-weight: 600;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+  .send-btn:active { transform: scale(0.92); }
+
+  /* 底部抽屉通用 */
+  .sheet-mask {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.44);
+    z-index: 40;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .sheet {
+    width: 100%;
+    max-width: 600px;
+    max-height: 88vh;
+    overflow-y: auto;
+    background: var(--card);
+    border-radius: 22px 22px 0 0;
+    padding: 16px 16px 22px;
+    box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.22);
+  }
+  .sheet-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+    font-weight: 700;
+    font-size: 16px;
+  }
+  .sheet-close {
+    border: none;
+    background: var(--bg);
+    color: var(--muted);
+    border-radius: 999px;
+    padding: 5px 12px;
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+  .sheet textarea,
+  .sheet input[type="text"],
+  .sheet input[type="password"] {
+    width: 100%;
+    border-radius: 11px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    padding: 10px 12px;
+    font-size: 14px;
+    font-family: inherit;
+    outline: none;
+  }
+  .sheet textarea { min-height: 76px; resize: none; }
+  .sheet textarea:focus,
+  .sheet input:focus { border-color: var(--accent); }
+  .sheet-btns {
+    margin-top: 12px;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1.3fr;
+    gap: 8px;
+  }
+  .sbtn {
+    height: 41px;
+    border-radius: 11px;
+    border: none;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .sbtn-del { background: rgba(220, 38, 38, 0.12); color: var(--danger); }
+  .sbtn-pin { background: var(--pin-soft); color: var(--pin); }
+  .sbtn-save { background: var(--accent); color: #FFF; }
+  .sbtn-full { width: 100%; margin-top: 12px; }
+
+  .cfg-group { display: flex; flex-direction: column; gap: 10px; }
+  .cfg-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+  .import-box {
+    padding: 10px;
+    border-radius: 12px;
+    background: var(--bg);
+    border: 1px dashed var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .import-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .import-btn {
+    border: none;
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-radius: 8px;
+    padding: 4px 10px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .cfg-err {
+    padding: 8px 10px;
+    border-radius: 9px;
+    background: rgba(220, 38, 38, 0.12);
+    color: var(--danger);
+    font-size: 12.5px;
+    word-break: break-word;
+  }
+
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 72px;
+    transform: translateX(-50%);
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: rgba(20, 24, 32, 0.92);
+    color: #FFF;
+    font-size: 13px;
+    z-index: 60;
+    max-width: 86%;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <span class="dot" id="syncDot"></span>
+      <span class="title">轻便签</span>
+      <span class="pill" id="todoPill">0</span>
+    </div>
+    <div class="top-actions">
+      <button class="chip-btn hidden" id="clearBtn">清理 (<span id="donePill">0</span>)</button>
+      <button class="icon-btn" id="refreshBtn" aria-label="同步">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+          <path d="M3 3v5h5" />
+          <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+          <path d="M16 16h5v5" />
+        </svg>
+      </button>
+      <button class="icon-btn" id="settingsBtn" aria-label="飞书配置">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+          <circle cx="12" cy="12" r="3" />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="setup-bar hidden" id="setupBar">
+    <span>尚未连接飞书多维表格</span>
+    <button id="openSetupBtn">去配置</button>
+  </div>
+
+  <main class="list-wrap">
+    <div class="sync-sub">
+      <span id="syncText">就绪</span>
+      <span>点文字可编辑</span>
+    </div>
+    <div class="card-group" id="todoGroup"></div>
+    <div class="sec-label hidden" id="doneHeader">已完成</div>
+    <div class="card-group" id="doneGroup"></div>
+    <div class="empty hidden" id="emptyBox">
+      <div class="empty-badge">✓</div>
+      <p>清空了，此刻很轻松</p>
+    </div>
+  </main>
+
+  <footer class="composer">
+    <input id="newInput" type="text" placeholder="随手记一条…" enterkeyhint="send" autocomplete="off" />
+    <button class="send-btn" id="sendBtn" aria-label="添加">＋</button>
+  </footer>
+</div>
+
+<!-- 编辑底部抽屉 -->
+<div class="sheet-mask hidden" id="editMask">
+  <div class="sheet">
+    <div class="sheet-head">
+      <span>编辑便签</span>
+      <button class="sheet-close" id="closeEditBtn">关闭</button>
+    </div>
+    <textarea id="editArea" placeholder="输入内容…"></textarea>
+    <div class="sheet-btns">
+      <button class="sbtn sbtn-del" id="sheetDelBtn">彻底删除</button>
+      <button class="sbtn sbtn-pin" id="sheetPinBtn">置顶</button>
+      <button class="sbtn sbtn-save" id="sheetSaveBtn">保存修改</button>
+    </div>
+  </div>
+</div>
+
+<!-- 飞书配置抽屉（支持粘贴 Windows config.json 一键导入） -->
+<div class="sheet-mask hidden" id="cfgMask">
+  <div class="sheet">
+    <div class="sheet-head">
+      <span>飞书同步配置</span>
+      <button class="sheet-close" id="closeCfgBtn">关闭</button>
+    </div>
+    <div class="cfg-group">
+      <div class="import-box">
+        <div class="import-row">
+          <span>快捷导入：粘贴 Windows 的 config.json</span>
+          <button class="import-btn" id="parseJsonBtn">一键填入</button>
+        </div>
+        <textarea id="jsonImportArea" style="min-height:54px;font-size:12px;" placeholder='粘贴 config.json 整段文本后点「一键填入」'></textarea>
+      </div>
+
+      <label class="cfg-field">
+        <span>飞书 App ID</span>
+        <input id="cfgAppId" type="text" placeholder="cli_xxxxxxxxxxxxxxxx" />
+      </label>
+      <label class="cfg-field">
+        <span>飞书 App Secret</span>
+        <input id="cfgAppSecret" type="password" placeholder="输入 App Secret" />
+      </label>
+      <label class="cfg-field">
+        <span>多维表格链接（或 App Token）</span>
+        <input id="cfgAppToken" type="text" placeholder="直接粘贴 /wiki/ 或 /base/ 完整链接" />
+      </label>
+      <label class="cfg-field">
+        <span>数据表 Table ID（可留空自动识别）</span>
+        <input id="cfgTableId" type="text" placeholder="留空将自动识别第一张数据表" />
+      </label>
+      <div class="cfg-err hidden" id="cfgErr"></div>
+      <button class="sbtn sbtn-save sbtn-full" id="saveCfgBtn">测试连接并保存</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast hidden" id="toast"></div>
+
+<script>
+(function () {
+  var rpcSeq = 0;
+  var pending = {};
+
+  window.__nativeResolve = function (id, res) {
+    var cb = pending[id];
+    if (cb) {
+      delete pending[id];
+      cb(res);
+    }
+  };
+
+  function callNative(action, payload) {
+    return new Promise(function (resolve) {
+      var id = "c" + (++rpcSeq);
+      pending[id] = resolve;
+      AndroidBridge.call(id, action, JSON.stringify(payload || {}));
+    });
+  }
+
+  var init = JSON.parse(AndroidBridge.getInitialState());
+  var DONE_VAL = init.doneValue || "已完成";
+  var TODO_VAL = init.todoValue || "待办";
+
+  var state = {
+    configured: Boolean(init.configured),
+    config: init.config || {},
+    items: init.items || [],
+    lastSync: init.lastSync || 0,
+    editingId: null,
+    mutations: 0
+  };
+
+  var els = {
+    syncDot: document.getElementById("syncDot"),
+    syncText: document.getElementById("syncText"),
+    todoPill: document.getElementById("todoPill"),
+    donePill: document.getElementById("donePill"),
+    clearBtn: document.getElementById("clearBtn"),
+    refreshBtn: document.getElementById("refreshBtn"),
+    settingsBtn: document.getElementById("settingsBtn"),
+    setupBar: document.getElementById("setupBar"),
+    openSetupBtn: document.getElementById("openSetupBtn"),
+    todoGroup: document.getElementById("todoGroup"),
+    doneHeader: document.getElementById("doneHeader"),
+    doneGroup: document.getElementById("doneGroup"),
+    emptyBox: document.getElementById("emptyBox"),
+    newInput: document.getElementById("newInput"),
+    sendBtn: document.getElementById("sendBtn"),
+    editMask: document.getElementById("editMask"),
+    editArea: document.getElementById("editArea"),
+    closeEditBtn: document.getElementById("closeEditBtn"),
+    sheetDelBtn: document.getElementById("sheetDelBtn"),
+    sheetPinBtn: document.getElementById("sheetPinBtn"),
+    sheetSaveBtn: document.getElementById("sheetSaveBtn"),
+    cfgMask: document.getElementById("cfgMask"),
+    closeCfgBtn: document.getElementById("closeCfgBtn"),
+    jsonImportArea: document.getElementById("jsonImportArea"),
+    parseJsonBtn: document.getElementById("parseJsonBtn"),
+    cfgAppId: document.getElementById("cfgAppId"),
+    cfgAppSecret: document.getElementById("cfgAppSecret"),
+    cfgAppToken: document.getElementById("cfgAppToken"),
+    cfgTableId: document.getElementById("cfgTableId"),
+    cfgErr: document.getElementById("cfgErr"),
+    saveCfgBtn: document.getElementById("saveCfgBtn"),
+    toast: document.getElementById("toast")
+  };
+
+  var toastTimer = null;
+  function showToast(msg) {
+    els.toast.textContent = msg;
+    els.toast.classList.remove("hidden");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { els.toast.classList.add("hidden"); }, 2300);
+  }
+
+  function setStatus(mode, text) {
+    els.syncDot.className = "dot" + (mode === "syncing" ? " syncing" : mode === "error" ? " error" : "");
+    els.refreshBtn.classList.toggle("spinning", mode === "syncing");
+    if (text) els.syncText.textContent = text;
+  }
+
+  function formatTime(ts) {
+    if (!ts) return "未同步";
+    var d = new Date(ts);
+    return "已同步 · " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+  }
+
+  function sortList(list) {
+    return list.slice().sort(function (a, b) {
+      var ad = a.status === DONE_VAL ? 1 : 0;
+      var bd = b.status === DONE_VAL ? 1 : 0;
+      if (ad !== bd) return ad - bd;
+      var ap = a.pinned ? 0 : 1;
+      var bp = b.pinned ? 0 : 1;
+      if (ap !== bp) return ap - bp;
+      return (b.createdAt || 0) - (a.createdAt || 0);
+    });
+  }
+
+  function render() {
+    var sorted = sortList(state.items);
+    var todos = sorted.filter(function (x) { return x.status !== DONE_VAL; });
+    var dones = sorted.filter(function (x) { return x.status === DONE_VAL; });
+
+    els.todoPill.textContent = String(todos.length);
+    els.donePill.textContent = String(dones.length);
+    els.clearBtn.classList.toggle("hidden", dones.length === 0);
+    els.doneHeader.classList.toggle("hidden", dones.length === 0);
+    els.emptyBox.classList.toggle("hidden", sorted.length > 0);
+    els.setupBar.classList.toggle("hidden", state.configured);
+
+    els.todoGroup.innerHTML = "";
+    els.doneGroup.innerHTML = "";
+    todos.forEach(function (it) { els.todoGroup.appendChild(makeCard(it, false)); });
+    dones.forEach(function (it) { els.doneGroup.appendChild(makeCard(it, true)); });
+  }
+
+  function makeCard(item, isDone) {
+    var card = document.createElement("div");
+    card.className = "memo-card" + (isDone ? " done" : "") + (item.pinned ? " pinned" : "");
+
+    var checkBtn = document.createElement("button");
+    checkBtn.className = "check-hit";
+    var circle = document.createElement("span");
+    circle.className = "check-circle";
+    circle.textContent = isDone ? "✓" : "";
+    checkBtn.appendChild(circle);
+    checkBtn.addEventListener("click", function () { toggleItem(item.recordId); });
+
+    var body = document.createElement("div");
+    body.className = "memo-body";
+    body.textContent = item.content;
+    body.addEventListener("click", function () { openEdit(item.recordId); });
+
+    var pinBtn = document.createElement("button");
+    pinBtn.className = "pin-hit" + (item.pinned ? " active" : "");
+    pinBtn.textContent = item.pinned ? "★" : "☆";
+    pinBtn.addEventListener("click", function () { togglePin(item.recordId); });
+
+    card.appendChild(checkBtn);
+    card.appendChild(body);
+    card.appendChild(pinBtn);
+    return card;
+  }
+
+  function doSync(silent) {
+    if (!state.configured) {
+      setStatus("error", "尚未配置飞书参数");
+      return;
+    }
+    var token = state.mutations;
+    if (!silent) setStatus("syncing", "正在同步飞书…");
+    callNative("sync").then(function (res) {
+      if (res && res.ok) {
+        if (!silent || state.mutations === token) {
+          state.items = res.items || [];
+          state.lastSync = res.lastSync || Date.now();
+          render();
+        }
+        setStatus("ok", formatTime(state.lastSync));
+      } else {
+        setStatus("error", "同步失败（显示本地缓存）");
+        if (!silent && res && res.error) showToast(res.error);
+      }
+    });
+  }
+
+  function addMemo() {
+    var text = els.newInput.value.trim();
+    if (!text) return;
+    if (!state.configured) {
+      openCfg();
+      showToast("请先配置飞书参数");
+      return;
+    }
+    els.newInput.value = "";
+    var tempId = "tmp_" + Date.now();
+    state.mutations++;
+    state.items.unshift({
+      recordId: tempId,
+      content: text,
+      status: TODO_VAL,
+      pinned: false,
+      createdAt: Date.now()
+    });
+    render();
+    setStatus("syncing", "正在保存…");
+
+    callNative("add", { tempId: tempId, content: text, pinned: false }).then(function (res) {
+      if (res && res.ok && res.item) {
+        state.items = state.items.map(function (x) { return x.recordId === tempId ? res.item : x; });
+        state.lastSync = res.lastSync || Date.now();
+        render();
+        setStatus("ok", formatTime(state.lastSync));
+      } else {
+        state.items = state.items.filter(function (x) { return x.recordId !== tempId; });
+        render();
+        setStatus("error", "写入失败");
+        showToast((res && res.error) || "新增失败");
+      }
+    });
+  }
+
+  function toggleItem(recordId) {
+    var item = state.items.find(function (x) { return x.recordId === recordId; });
+    if (!item) return;
+    var prev = item.status;
+    state.mutations++;
+    item.status = prev === DONE_VAL ? TODO_VAL : DONE_VAL;
+    render();
+    setStatus("syncing", "同步中…");
+
+    callNative("toggleStatus", { recordId: recordId, status: item.status }).then(function (res) {
+      if (res && res.ok) {
+        state.lastSync = res.lastSync || Date.now();
+        setStatus("ok", formatTime(state.lastSync));
+      } else {
+        item.status = prev;
+        render();
+        setStatus("error", "同步失败");
+        showToast((res && res.error) || "更新失败");
+      }
+    });
+  }
+
+  function togglePin(recordId) {
+    var item = state.items.find(function (x) { return x.recordId === recordId; });
+    if (!item) return;
+    var prev = item.pinned;
+    state.mutations++;
+    item.pinned = !prev;
+    render();
+    setStatus("syncing", "同步中…");
+
+    callNative("togglePin", { recordId: recordId, pinned: item.pinned }).then(function (res) {
+      if (res && res.ok) {
+        state.lastSync = res.lastSync || Date.now();
+        setStatus("ok", formatTime(state.lastSync));
+      } else {
+        item.pinned = prev;
+        render();
+        setStatus("error", "同步失败");
+        showToast((res && res.error) || "置顶失败");
+      }
+    });
+  }
+
+  function clearDone() {
+    var doneIds = state.items
+      .filter(function (x) { return x.status === DONE_VAL; })
+      .map(function (x) { return x.recordId; });
+    if (doneIds.length === 0) return;
+
+    var snap = state.items.slice();
+    var idSet = {};
+    doneIds.forEach(function (id) { idSet[id] = true; });
+    state.mutations++;
+    state.items = state.items.filter(function (x) { return !idSet[x.recordId]; });
+    render();
+    setStatus("syncing", "正在归档…");
+
+    callNative("archive", { recordIds: doneIds }).then(function (res) {
+      if (res && res.ok) {
+        state.lastSync = res.lastSync || Date.now();
+        setStatus("ok", formatTime(state.lastSync));
+        showToast("已归档 " + doneIds.length + " 条到飞书后台");
+      } else {
+        state.items = snap;
+        render();
+        setStatus("error", "归档失败");
+        showToast((res && res.error) || "归档失败");
+      }
+    });
+  }
+
+  // ---- 编辑抽屉 ----
+  function openEdit(recordId) {
+    var item = state.items.find(function (x) { return x.recordId === recordId; });
+    if (!item) return;
+    state.editingId = recordId;
+    els.editArea.value = item.content;
+    els.sheetPinBtn.textContent = item.pinned ? "取消置顶" : "置顶 ★";
+    els.editMask.classList.remove("hidden");
+  }
+  function closeEdit() {
+    state.editingId = null;
+    els.editMask.classList.add("hidden");
+  }
+  els.closeEditBtn.addEventListener("click", closeEdit);
+  els.editMask.addEventListener("click", function (e) { if (e.target === els.editMask) closeEdit(); });
+  els.sheetPinBtn.addEventListener("click", function () {
+    var id = state.editingId;
+    closeEdit();
+    if (id) togglePin(id);
+  });
+  els.sheetSaveBtn.addEventListener("click", function () {
+    var id = state.editingId;
+    var text = els.editArea.value.trim();
+    if (!id || !text) return;
+    var item = state.items.find(function (x) { return x.recordId === id; });
+    if (!item) return;
+    var prev = item.content;
+    state.mutations++;
+    item.content = text;
+    closeEdit();
+    render();
+    setStatus("syncing", "保存中…");
+
+    callNative("edit", { recordId: id, content: text }).then(function (res) {
+      if (res && res.ok) {
+        state.lastSync = res.lastSync || Date.now();
+        setStatus("ok", formatTime(state.lastSync));
+      } else {
+        item.content = prev;
+        render();
+        setStatus("error", "保存失败");
+        showToast((res && res.error) || "保存失败");
+      }
+    });
+  });
+  els.sheetDelBtn.addEventListener("click", function () {
+    var id = state.editingId;
+    closeEdit();
+    if (!id) return;
+    var snap = state.items.slice();
+    state.mutations++;
+    state.items = state.items.filter(function (x) { return x.recordId !== id; });
+    render();
+    setStatus("syncing", "删除中…");
+
+    callNative("delete", { recordId: id }).then(function (res) {
+      if (res && res.ok) {
+        state.lastSync = res.lastSync || Date.now();
+        setStatus("ok", formatTime(state.lastSync));
+        showToast("已删除");
+      } else {
+        state.items = snap;
+        render();
+        setStatus("error", "删除失败");
+        showToast((res && res.error) || "删除失败");
+      }
+    });
+  });
+
+  // ---- 飞书配置抽屉 ----
+  function openCfg() {
+    els.jsonImportArea.value = "";
+    els.cfgAppId.value = state.config.app_id || "";
+    els.cfgAppSecret.value = state.config.app_secret || "";
+    els.cfgAppToken.value = state.config.app_token || "";
+    els.cfgTableId.value = state.config.table_id || "";
+    els.cfgErr.classList.add("hidden");
+    els.cfgMask.classList.remove("hidden");
+  }
+  function closeCfg() { els.cfgMask.classList.add("hidden"); }
+  els.settingsBtn.addEventListener("click", openCfg);
+  els.openSetupBtn.addEventListener("click", openCfg);
+  els.closeCfgBtn.addEventListener("click", closeCfg);
+  els.cfgMask.addEventListener("click", function (e) { if (e.target === els.cfgMask) closeCfg(); });
+
+  els.parseJsonBtn.addEventListener("click", function () {
+    var raw = els.jsonImportArea.value.trim();
+    if (!raw) return;
+    try {
+      var parsed = JSON.parse(raw);
+      var f = parsed.feishu || parsed;
+      if (f.app_id || f.appId) els.cfgAppId.value = f.app_id || f.appId;
+      if (f.app_secret || f.appSecret) els.cfgAppSecret.value = f.app_secret || f.appSecret;
+      if (f.app_token || f.appToken) els.cfgAppToken.value = f.app_token || f.appToken;
+      if (f.table_id || f.tableId) els.cfgTableId.value = f.table_id || f.tableId;
+      els.cfgErr.classList.add("hidden");
+      showToast("已自动填入配置，请点下方保存");
+    } catch (_) {
+      els.cfgErr.textContent = "JSON 格式不正确，请完整复制 config.json 的内容";
+      els.cfgErr.classList.remove("hidden");
+    }
+  });
+
+  els.saveCfgBtn.addEventListener("click", function () {
+    els.saveCfgBtn.disabled = true;
+    els.saveCfgBtn.textContent = "正在验证飞书连接…";
+    els.cfgErr.classList.add("hidden");
+
+    callNative("saveConfig", {
+      app_id: els.cfgAppId.value.trim(),
+      app_secret: els.cfgAppSecret.value.trim(),
+      app_token: els.cfgAppToken.value.trim(),
+      table_id: els.cfgTableId.value.trim()
+    }).then(function (res) {
+      els.saveCfgBtn.disabled = false;
+      els.saveCfgBtn.textContent = "测试连接并保存";
+      if (!res || !res.ok) {
+        els.cfgErr.textContent = (res && res.error) || "连接失败";
+        els.cfgErr.classList.remove("hidden");
+        return;
+      }
+      state.configured = true;
+      state.config = res.config || state.config;
+      state.items = res.items || [];
+      state.lastSync = res.lastSync || Date.now();
+      render();
+      setStatus("ok", formatTime(state.lastSync));
+      closeCfg();
+      showToast(res.warning || "飞书连接成功，已同步！");
+    });
+  });
+
+  // ---- 绑定主事件与前台恢复 ----
+  els.sendBtn.addEventListener("click", addMemo);
+  els.newInput.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      addMemo();
+    }
+  });
+  els.refreshBtn.addEventListener("click", function () { doSync(false); });
+  els.clearBtn.addEventListener("click", clearDone);
+
+  window.__onAppResume = function (latest) {
+    if (!latest) return;
+    state.configured = Boolean(latest.configured);
+    state.items = latest.items || state.items;
+    state.lastSync = latest.lastSync || state.lastSync;
+    render();
+    if (state.configured) doSync(true);
+  };
+
+  render();
+  if (state.configured) {
+    setStatus("syncing", state.lastSync ? formatTime(state.lastSync) + " · 更新中" : "正在连接飞书…");
+    doSync(true);
+  } else {
+    setStatus("error", "待配置飞书");
+  }
+})();
+</script>
+</body>
+</html>

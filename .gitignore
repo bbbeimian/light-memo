@@ -1,0 +1,26 @@
+# Local secrets & runtime cache
+config.json
+.env
+ios/FeishuMemoWidget.js
+data/
+tests/
+*.log
+*.lnk
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+dist/
+build/
+*.spec
+
+# Android
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+release-apk/
+*.apk
+*.keystore
+*.jks
