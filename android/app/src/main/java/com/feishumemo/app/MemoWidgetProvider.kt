@@ -7,6 +7,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.widget.RemoteViews
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -81,16 +83,22 @@ class MemoWidgetProvider : AppWidgetProvider() {
     }
 
     private fun handleManualRefresh(context: Context) {
+        val store = MemoStore(context)
+        if (!store.loadConfig().isConfigured()) {
+            updateAllWidgets(context, statusOverride = "请先点标题配置飞书同步")
+            return
+        }
+        // Immediate visual feedback so tapping the refresh icon is unmistakably responsive
+        updateAllWidgets(context, statusOverride = "正在同步飞书…")
+
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                val store = MemoStore(context)
-                if (store.loadConfig().isConfigured()) {
-                    FeishuApi(store).listActiveMemos()
-                }
+                FeishuApi(store).listActiveMemos()
                 updateAllWidgets(context)
-            } catch (_: Exception) {
-                updateAllWidgets(context)
+            } catch (e: Exception) {
+                val msg = (e.message ?: "网络异常").take(24)
+                updateAllWidgets(context, statusOverride = "同步失败：$msg")
             } finally {
                 pendingResult.finish()
             }
@@ -101,22 +109,35 @@ class MemoWidgetProvider : AppWidgetProvider() {
         const val ACTION_TOGGLE_ITEM = "com.feishumemo.app.ACTION_TOGGLE_ITEM"
         const val ACTION_REFRESH_WIDGET = "com.feishumemo.app.ACTION_REFRESH_WIDGET"
         const val EXTRA_RECORD_ID = "extra_record_id"
+        private val mainHandler = Handler(Looper.getMainLooper())
 
-        fun updateAllWidgets(context: Context) {
-            val mgr = AppWidgetManager.getInstance(context)
-            val cn = ComponentName(context, MemoWidgetProvider::class.java)
+        fun updateAllWidgets(context: Context, statusOverride: String? = null) {
+            val appCtx = context.applicationContext
+            val mgr = AppWidgetManager.getInstance(appCtx)
+            val cn = ComponentName(appCtx, MemoWidgetProvider::class.java)
             val ids = mgr.getAppWidgetIds(cn)
             if (ids.isEmpty()) return
             for (id in ids) {
-                renderWidget(context, mgr, id)
+                renderWidget(appCtx, mgr, id, statusOverride)
             }
             mgr.notifyAppWidgetViewDataChanged(ids, R.id.widget_list)
+            // Follow-up notify prevents tablet launcher race between updateAppWidget and RemoteViewsService
+            mainHandler.postDelayed({
+                try {
+                    val freshIds = mgr.getAppWidgetIds(cn)
+                    if (freshIds.isNotEmpty()) {
+                        mgr.notifyAppWidgetViewDataChanged(freshIds, R.id.widget_list)
+                    }
+                } catch (_: Exception) {
+                }
+            }, 160L)
         }
 
         private fun renderWidget(
             context: Context,
             appWidgetManager: AppWidgetManager,
-            appWidgetId: Int
+            appWidgetId: Int,
+            statusOverride: String? = null
         ) {
             val store = MemoStore(context)
             val cfg = store.loadConfig()
@@ -126,15 +147,17 @@ class MemoWidgetProvider : AppWidgetProvider() {
             val views = RemoteViews(context.packageName, R.layout.widget_memo)
             views.setTextViewText(R.id.widget_count, todoCount.toString())
 
-            val footerText = if (!cfg.isConfigured()) {
-                "点击标题配置飞书同步"
-            } else {
-                val ts = store.getLastSync()
-                if (ts > 0L) {
-                    val fmt = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(ts))
-                    "轻触条目直接勾选 · $fmt 已同步"
-                } else {
-                    "轻触条目直接勾选"
+            val footerText = when {
+                !statusOverride.isNullOrBlank() -> statusOverride
+                !cfg.isConfigured() -> "点击标题配置飞书同步"
+                else -> {
+                    val ts = store.getLastSync()
+                    if (ts > 0L) {
+                        val fmt = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(ts))
+                        "轻触条目直接勾选 · $fmt 已同步"
+                    } else {
+                        "轻触条目直接勾选"
+                    }
                 }
             }
             views.setTextViewText(R.id.widget_footer, footerText)

@@ -69,7 +69,7 @@ class MemoStore(context: Context) {
         prefs.edit()
             .putString(KEY_ITEMS, sorted.toJsonArray().toString())
             .putLong(KEY_LAST_SYNC, syncTime)
-            .apply()
+            .commit()
         return sorted
     }
 
