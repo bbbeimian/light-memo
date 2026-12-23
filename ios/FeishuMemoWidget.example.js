@@ -611,7 +611,7 @@ function buildWebAppHtml(initialState) {
     line-height: 1.2;
     display: inline-flex;
     align-items: center;
-    transform: translateY(0.5px);
+    transform: translateY(-0.5px);
   }
   .pill {
     display: inline-flex;
@@ -645,7 +645,7 @@ function buildWebAppHtml(initialState) {
   .chip-btn {
     border: 1px solid var(--border);
     height: 34px;
-    padding: 0 8px 0 13px;
+    padding: 0 8px 0 12px;
     border-radius: 999px;
     background: var(--card);
     color: var(--text);
@@ -663,7 +663,7 @@ function buildWebAppHtml(initialState) {
     display: inline-flex;
     align-items: center;
     line-height: 1.2;
-    transform: translateY(0.5px);
+    transform: translateY(-0.2px);
   }
   .chip-btn:active { transform: scale(0.95); background: var(--card-pressed); }
   .sheet-close {
@@ -818,7 +818,7 @@ function buildWebAppHtml(initialState) {
     display: inline-flex;
     align-items: center;
     line-height: 1.2;
-    transform: translateY(0.5px);
+    transform: translateY(-0.35px);
   }
   .sec-label::after {
     content: "";
