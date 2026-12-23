@@ -31,6 +31,7 @@
                 android:id="@+id/widget_title"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:includeFontPadding="false"
                 android:text="@string/app_name"
                 android:textColor="@color/widget_text"
                 android:textSize="15sp"
@@ -39,18 +40,20 @@
             <TextView
                 android:id="@+id/widget_count"
                 android:layout_width="wrap_content"
-                android:layout_height="20dp"
-                android:minWidth="20dp"
+                android:layout_height="19dp"
+                android:minWidth="19dp"
                 android:layout_marginStart="6dp"
                 android:background="@drawable/bg_widget_badge"
+                android:fontFamily="sans-serif-medium"
                 android:gravity="center"
                 android:includeFontPadding="false"
-                android:paddingStart="6dp"
-                android:paddingEnd="6dp"
+                android:paddingStart="5.5dp"
+                android:paddingTop="1.5dp"
+                android:paddingEnd="5.5dp"
+                android:paddingBottom="0dp"
                 android:text="0"
                 android:textColor="@color/accent"
-                android:textSize="11sp"
-                android:textStyle="bold" />
+                android:textSize="11sp" />
         </LinearLayout>
 
         <ImageButton

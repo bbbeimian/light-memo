@@ -95,7 +95,7 @@
     line-height: 1.2;
     display: inline-flex;
     align-items: center;
-    transform: translateY(0.5px);
+    transform: translateY(-0.6px);
   }
   .pill {
     display: inline-flex;
@@ -103,12 +103,12 @@
     justify-content: center;
     height: 20px;
     min-width: 20px;
-    padding: 0 6.5px;
+    padding: 0 6.5px 1px;
     border-radius: 999px;
     font-family: "Roboto", -apple-system, BlinkMacSystemFont, sans-serif;
     font-size: 12px;
     font-weight: 600;
-    line-height: 20px;
+    line-height: 1;
     font-variant-numeric: tabular-nums;
     background: var(--accent-soft);
     color: var(--accent);
@@ -117,9 +117,9 @@
   .pill-sm {
     height: 18px;
     min-width: 18px;
-    padding: 0 5.5px;
+    padding: 0 5.5px 2px;
     font-size: 11px;
-    line-height: 18px;
+    line-height: 1;
   }
   .pill-muted {
     background: var(--border);
@@ -129,7 +129,7 @@
   .chip-btn {
     border: 1px solid var(--border);
     height: 34px;
-    padding: 0 8px 0 13px;
+    padding: 0 8px 0 12px;
     border-radius: 999px;
     background: var(--card);
     color: var(--text);
@@ -278,7 +278,6 @@
     border: none;
     background: transparent;
     color: var(--muted);
-    font-size: 16px;
     opacity: 0.42;
     display: inline-flex;
     align-items: center;
@@ -286,6 +285,7 @@
     flex-shrink: 0;
     cursor: pointer;
   }
+  .pin-hit svg { width: 16px; height: 16px; display: block; }
   .pin-hit.active { color: var(--pin); opacity: 1; }
 
   .sec-label {
@@ -302,7 +302,7 @@
     display: inline-flex;
     align-items: center;
     line-height: 1.2;
-    transform: translateY(0.5px);
+    transform: translateY(-0.6px);
   }
   .sec-label::after {
     content: "";
@@ -752,7 +752,9 @@
 
     var pinBtn = document.createElement("button");
     pinBtn.className = "pin-hit" + (item.pinned ? " active" : "");
-    pinBtn.textContent = item.pinned ? "★" : "☆";
+    pinBtn.innerHTML = item.pinned
+      ? '<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>'
+      : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>';
     pinBtn.addEventListener("click", function () { togglePin(item.recordId); });
 
     card.appendChild(checkBtn);

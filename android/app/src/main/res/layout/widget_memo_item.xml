@@ -11,8 +11,8 @@
 
     <ImageView
         android:id="@+id/item_check_icon"
-        android:layout_width="18dp"
-        android:layout_height="18dp"
+        android:layout_width="16dp"
+        android:layout_height="16dp"
         android:layout_marginEnd="9dp"
         android:contentDescription="勾选"
         android:src="@drawable/ic_check_todo" />
@@ -23,8 +23,10 @@
         android:layout_height="wrap_content"
         android:layout_weight="1"
         android:ellipsize="end"
+        android:includeFontPadding="false"
         android:lineSpacingExtra="1dp"
         android:maxLines="2"
+        android:paddingBottom="1dp"
         android:textColor="@color/widget_text"
         android:textSize="13.5sp" />
 
