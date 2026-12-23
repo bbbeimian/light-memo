@@ -393,7 +393,7 @@ class MemoApp:
         todo_val = self._todo_value()
         new_status = todo_val if target.get("status") == done_val else done_val
         try:
-            updated = self.client.update_memo(record_id, status=new_status)
+            updated = self.client.update_memo(record_id, status=new_status, existing=target)
             items = self.store.upsert_item(updated, done_value=done_val)
             return {"ok": True, "item": updated, "items": items}
         except FeishuAPIError as exc:
@@ -408,7 +408,7 @@ class MemoApp:
 
         new_pinned = not bool(target.get("pinned"))
         try:
-            updated = self.client.update_memo(record_id, pinned=new_pinned)
+            updated = self.client.update_memo(record_id, pinned=new_pinned, existing=target)
             items = self.store.upsert_item(updated, done_value=self._done_value())
             return {"ok": True, "item": updated, "items": items}
         except FeishuAPIError as exc:
@@ -420,8 +420,9 @@ class MemoApp:
             return {"ok": False, "error": "待办内容不能为空"}
         if not self.client:
             return {"ok": False, "error": "尚未配置飞书参数"}
+        target = next((it for it in self.store.items if it.get("record_id") == record_id), None)
         try:
-            updated = self.client.update_memo(record_id, content=text)
+            updated = self.client.update_memo(record_id, content=text, existing=target)
             items = self.store.upsert_item(updated, done_value=self._done_value())
             return {"ok": True, "item": updated, "items": items}
         except FeishuAPIError as exc:

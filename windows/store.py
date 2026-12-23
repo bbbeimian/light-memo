@@ -70,7 +70,13 @@ class LocalMemoStore:
         replaced = False
         for idx, existing in enumerate(self.items):
             if existing.get("record_id") == rid:
-                self.items[idx] = item
+                merged = dict(existing)
+                merged.update(item)
+                if not str(item.get("content") or "").strip() and existing.get("content"):
+                    merged["content"] = existing["content"]
+                if not item.get("created_at") and existing.get("created_at"):
+                    merged["created_at"] = existing["created_at"]
+                self.items[idx] = merged
                 replaced = True
                 break
         if not replaced:
