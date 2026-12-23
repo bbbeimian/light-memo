@@ -47,28 +47,12 @@ class QuickAddActivity : AppCompatActivity() {
         val pinToggle = findViewById<TextView>(R.id.quick_pin_toggle)
         val sendBtn = findViewById<ImageButton>(R.id.quick_send_btn)
 
-        // Cap card width nicely on wide tablet screens so it floats cleanly above the keyboard
-        val density = resources.displayMetrics.density
-        val maxCardWidthPx = (560 * density).toInt()
-        val horizontalPadPx = (12 * density).toInt()
-        val availWidth = resources.displayMetrics.widthPixels - horizontalPadPx * 2
-        if (availWidth > maxCardWidthPx) {
-            val lp = card.layoutParams
-            lp.width = maxCardWidthPx
-            card.layoutParams = lp
-        }
-
-        // Lift the quick-add card cleanly above the IME keyboard on Android 15 edge-to-edge
+        // Lift the full-width bottom sheet cleanly right above the IME keyboard (Android 15 safe)
         ViewCompat.setOnApplyWindowInsetsListener(backdrop) { view, insets ->
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             val bottomInset = maxOf(ime.bottom, bars.bottom)
-            view.setPadding(
-                horizontalPadPx + bars.left,
-                bars.top,
-                horizontalPadPx + bars.right,
-                bottomInset
-            )
+            view.setPadding(bars.left, bars.top, bars.right, bottomInset)
             insets
         }
         ViewCompat.requestApplyInsets(backdrop)
