@@ -14,7 +14,28 @@ DIST_APP_DIR = PROJECT_ROOT / "dist" / APP_NAME
 EXE_NAME = f"{APP_NAME}.exe"
 
 
+def _ensure_icon() -> Path:
+    """Ensure data/app.ico exists (auto-generated on fresh clone or CI)."""
+    ico_path = PROJECT_ROOT / "data" / "app.ico"
+    if ico_path.exists():
+        return ico_path
+    from PIL import Image, ImageDraw
+
+    ico_path.parent.mkdir(parents=True, exist_ok=True)
+    img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
+    draw.rounded_rectangle((4, 4, 60, 60), radius=14, fill=(38, 128, 235, 255))
+    draw.rounded_rectangle((11, 11, 53, 53), radius=9, fill=(255, 255, 255, 245))
+    draw.line((21, 33, 29, 41), fill=(38, 128, 235, 255), width=5)
+    draw.line((29, 41, 44, 24), fill=(38, 128, 235, 255), width=5)
+    img.save(ico_path, format="ICO", sizes=[(16, 16), (32, 32), (48, 48), (64, 64)])
+    return ico_path
+
+
 def main() -> int:
+    # 0. Ensure app icon exists before PyInstaller runs
+    _ensure_icon()
+
     # 1. Back up latest runtime config & cache from dist if newer
     dist_cfg = DIST_APP_DIR / "config.json"
     root_cfg = PROJECT_ROOT / "config.json"
