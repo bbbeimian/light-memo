@@ -3,6 +3,7 @@ package com.feishumemo.app
 import android.content.Context
 import android.content.Intent
 import android.graphics.Paint
+import android.os.Binder
 import android.widget.RemoteViews
 import android.widget.RemoteViewsService
 import androidx.core.content.ContextCompat
@@ -22,7 +23,12 @@ private class MemoWidgetFactory(private val context: Context) : RemoteViewsServi
     }
 
     override fun onDataSetChanged() {
-        items = store.loadItems()
+        val identity = Binder.clearCallingIdentity()
+        try {
+            items = store.loadItems()
+        } finally {
+            Binder.restoreCallingIdentity(identity)
+        }
     }
 
     override fun onDestroy() {

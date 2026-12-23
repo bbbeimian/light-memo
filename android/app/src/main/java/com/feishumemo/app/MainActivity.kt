@@ -2,15 +2,18 @@ package com.feishumemo.app
 
 import android.annotation.SuppressLint
 import android.content.res.Configuration
-import android.graphics.Color
 import android.os.Bundle
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -32,13 +35,19 @@ class MainActivity : AppCompatActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         store = MemoStore(this)
         api = FeishuApi(store)
 
+        val bgColor = ContextCompat.getColor(this, R.color.app_bg)
         configureSystemBars()
 
+        val root = FrameLayout(this).apply {
+            setBackgroundColor(bgColor)
+        }
+
         webView = WebView(this).apply {
-            setBackgroundColor(Color.TRANSPARENT)
+            setBackgroundColor(bgColor)
             overScrollMode = WebView.OVER_SCROLL_NEVER
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
@@ -53,7 +62,24 @@ class MainActivity : AppCompatActivity() {
             }
             addJavascriptInterface(NativeBridge(), "AndroidBridge")
         }
-        setContentView(webView)
+        root.addView(
+            webView,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+
+        // Apply systemBars + IME insets cleanly on Android 15 (eliminates bottom white bar & keyboard overlap)
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            view.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
+            insets
+        }
+
+        setContentView(root)
+        ViewCompat.requestApplyInsets(root)
         webView.loadUrl("file:///android_asset/index.html")
     }
 
@@ -141,61 +167,127 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
                 "add" -> {
-                    val content = payload.optString("content", "")
+                    val content = payload.optString("content", "").trim()
                     val pinned = payload.optBoolean("pinned", false)
                     val tempId = payload.optString("tempId", "")
-                    val item = api.createMemo(content, pinned)
-                    if (tempId.isNotBlank() && item.recordId.isNotBlank()) {
-                        tempIdMap[tempId] = item.recordId
+                    if (tempId.isNotBlank() && content.isNotBlank()) {
+                        store.upsertItem(
+                            MemoItem(tempId, content, MemoConstants.STATUS_TODO, pinned, System.currentTimeMillis())
+                        )
+                        MemoWidgetProvider.updateAllWidgets(this)
                     }
-                    MemoWidgetProvider.updateAllWidgets(this)
-                    JSONObject().apply {
-                        put("ok", true)
-                        put("item", item.toJson())
-                        put("items", store.loadItems().toJsonArray())
-                        put("lastSync", store.getLastSync())
+                    try {
+                        val item = api.createMemo(content, pinned)
+                        if (tempId.isNotBlank()) {
+                            if (item.recordId.isNotBlank()) tempIdMap[tempId] = item.recordId
+                            store.removeIds(setOf(tempId))
+                        }
+                        store.upsertItem(item)
+                        MemoWidgetProvider.updateAllWidgets(this)
+                        JSONObject().apply {
+                            put("ok", true)
+                            put("item", item.toJson())
+                            put("items", store.loadItems().toJsonArray())
+                            put("lastSync", store.getLastSync())
+                        }
+                    } catch (e: Exception) {
+                        if (tempId.isNotBlank()) {
+                            store.removeIds(setOf(tempId))
+                            MemoWidgetProvider.updateAllWidgets(this)
+                        }
+                        throw e
                     }
                 }
                 "toggleStatus" -> {
                     val rid = resolveRecordId(payload.optString("recordId", ""))
                     val status = payload.optString("status", MemoConstants.STATUS_DONE)
-                    val item = api.updateMemo(rid, status = status)
-                    MemoWidgetProvider.updateAllWidgets(this)
-                    JSONObject().apply {
-                        put("ok", true)
-                        put("item", item.toJson())
-                        put("lastSync", store.getLastSync())
+                    val prev = store.loadItems().firstOrNull { it.recordId == rid }
+                    if (prev != null) {
+                        store.upsertItem(prev.copy(status = status))
+                        MemoWidgetProvider.updateAllWidgets(this)
+                    }
+                    try {
+                        val item = api.updateMemo(rid, status = status)
+                        MemoWidgetProvider.updateAllWidgets(this)
+                        JSONObject().apply {
+                            put("ok", true)
+                            put("item", item.toJson())
+                            put("lastSync", store.getLastSync())
+                        }
+                    } catch (e: Exception) {
+                        if (prev != null) {
+                            store.upsertItem(prev)
+                            MemoWidgetProvider.updateAllWidgets(this)
+                        }
+                        throw e
                     }
                 }
                 "togglePin" -> {
                     val rid = resolveRecordId(payload.optString("recordId", ""))
                     val pinned = payload.optBoolean("pinned", false)
-                    val item = api.updateMemo(rid, pinned = pinned)
-                    MemoWidgetProvider.updateAllWidgets(this)
-                    JSONObject().apply {
-                        put("ok", true)
-                        put("item", item.toJson())
-                        put("lastSync", store.getLastSync())
+                    val prev = store.loadItems().firstOrNull { it.recordId == rid }
+                    if (prev != null) {
+                        store.upsertItem(prev.copy(pinned = pinned))
+                        MemoWidgetProvider.updateAllWidgets(this)
+                    }
+                    try {
+                        val item = api.updateMemo(rid, pinned = pinned)
+                        MemoWidgetProvider.updateAllWidgets(this)
+                        JSONObject().apply {
+                            put("ok", true)
+                            put("item", item.toJson())
+                            put("lastSync", store.getLastSync())
+                        }
+                    } catch (e: Exception) {
+                        if (prev != null) {
+                            store.upsertItem(prev)
+                            MemoWidgetProvider.updateAllWidgets(this)
+                        }
+                        throw e
                     }
                 }
                 "edit" -> {
                     val rid = resolveRecordId(payload.optString("recordId", ""))
-                    val content = payload.optString("content", "")
-                    val item = api.updateMemo(rid, content = content)
-                    MemoWidgetProvider.updateAllWidgets(this)
-                    JSONObject().apply {
-                        put("ok", true)
-                        put("item", item.toJson())
-                        put("lastSync", store.getLastSync())
+                    val content = payload.optString("content", "").trim()
+                    val prev = store.loadItems().firstOrNull { it.recordId == rid }
+                    if (prev != null && content.isNotBlank()) {
+                        store.upsertItem(prev.copy(content = content))
+                        MemoWidgetProvider.updateAllWidgets(this)
+                    }
+                    try {
+                        val item = api.updateMemo(rid, content = content)
+                        MemoWidgetProvider.updateAllWidgets(this)
+                        JSONObject().apply {
+                            put("ok", true)
+                            put("item", item.toJson())
+                            put("lastSync", store.getLastSync())
+                        }
+                    } catch (e: Exception) {
+                        if (prev != null) {
+                            store.upsertItem(prev)
+                            MemoWidgetProvider.updateAllWidgets(this)
+                        }
+                        throw e
                     }
                 }
                 "delete" -> {
                     val rid = resolveRecordId(payload.optString("recordId", ""))
-                    api.deleteMemo(rid)
+                    val prev = store.loadItems().firstOrNull { it.recordId == rid }
+                    store.removeIds(setOf(rid))
                     MemoWidgetProvider.updateAllWidgets(this)
-                    JSONObject().apply {
-                        put("ok", true)
-                        put("lastSync", store.getLastSync())
+                    try {
+                        api.deleteMemo(rid)
+                        MemoWidgetProvider.updateAllWidgets(this)
+                        JSONObject().apply {
+                            put("ok", true)
+                            put("lastSync", store.getLastSync())
+                        }
+                    } catch (e: Exception) {
+                        if (prev != null) {
+                            store.upsertItem(prev)
+                            MemoWidgetProvider.updateAllWidgets(this)
+                        }
+                        throw e
                     }
                 }
                 "archive" -> {
@@ -205,12 +297,21 @@ class MainActivity : AppCompatActivity() {
                         val id = resolveRecordId(arr.optString(i, ""))
                         if (id.isNotBlank()) ids.add(id)
                     }
-                    val count = api.archiveMemos(ids)
+                    val prevAll = store.loadItems()
+                    store.removeIds(ids.toSet())
                     MemoWidgetProvider.updateAllWidgets(this)
-                    JSONObject().apply {
-                        put("ok", true)
-                        put("count", count)
-                        put("lastSync", store.getLastSync())
+                    try {
+                        val count = api.archiveMemos(ids)
+                        MemoWidgetProvider.updateAllWidgets(this)
+                        JSONObject().apply {
+                            put("ok", true)
+                            put("count", count)
+                            put("lastSync", store.getLastSync())
+                        }
+                    } catch (e: Exception) {
+                        store.replaceAll(prevAll, store.getLastSync())
+                        MemoWidgetProvider.updateAllWidgets(this)
+                        throw e
                     }
                 }
                 "saveConfig" -> {
