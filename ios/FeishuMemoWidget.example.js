@@ -604,27 +604,38 @@ function buildWebAppHtml(initialState) {
   .dot.syncing { background: var(--accent); animation: pulse 1s infinite; }
   .dot.error { background: var(--danger); }
   @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
-  .title { font-size: 19px; font-weight: 700; letter-spacing: -0.2px; line-height: 1; }
+  .title {
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: -0.2px;
+    line-height: 1.2;
+    display: inline-flex;
+    align-items: center;
+    transform: translateY(0.5px);
+  }
   .pill {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     height: 20px;
     min-width: 20px;
-    padding: 0 7px;
+    padding: 0 6.5px;
     border-radius: 999px;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
     font-size: 12px;
     font-weight: 600;
-    line-height: 1;
+    line-height: 20px;
     font-variant-numeric: tabular-nums;
     background: var(--accent-soft);
     color: var(--accent);
+    flex-shrink: 0;
   }
   .pill-sm {
     height: 18px;
     min-width: 18px;
-    padding: 0 6px;
+    padding: 0 5.5px;
     font-size: 11px;
+    line-height: 18px;
   }
   .pill-muted {
     background: var(--border);
@@ -634,20 +645,42 @@ function buildWebAppHtml(initialState) {
   .chip-btn {
     border: 1px solid var(--border);
     height: 34px;
-    padding: 0 8px 0 12px;
+    padding: 0 8px 0 13px;
     border-radius: 999px;
     background: var(--card);
     color: var(--text);
-    font-size: 12.5px;
+    font-size: 13px;
     font-weight: 600;
-    line-height: 1;
+    line-height: 1.2;
     box-shadow: var(--shadow);
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 6px;
     cursor: pointer;
   }
+  .chip-btn .chip-label {
+    display: inline-flex;
+    align-items: center;
+    line-height: 1.2;
+    transform: translateY(0.5px);
+  }
   .chip-btn:active { transform: scale(0.95); background: var(--card-pressed); }
+  .sheet-close {
+    border: none;
+    height: 30px;
+    padding: 0 12px;
+    border-radius: 999px;
+    background: var(--bg);
+    color: var(--muted);
+    font-size: 12.5px;
+    font-weight: 600;
+    line-height: 1.2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
   .icon-btn {
     width: 34px;
     height: 34px;
@@ -731,6 +764,11 @@ function buildWebAppHtml(initialState) {
     font-weight: 700;
     transition: all 0.18s cubic-bezier(0.22, 1, 0.36, 1);
   }
+  .check-circle svg {
+    width: 12px;
+    height: 12px;
+    display: block;
+  }
   .memo-card.pinned:not(.done) .check-circle { border-color: var(--pin); }
   .memo-card.done .check-circle {
     border-color: var(--accent);
@@ -770,11 +808,17 @@ function buildWebAppHtml(initialState) {
     margin: 18px 2px 10px;
     font-size: 12px;
     font-weight: 600;
-    line-height: 1;
+    line-height: 1.2;
     color: var(--muted);
     display: flex;
     align-items: center;
     gap: 6px;
+  }
+  .sec-label .sec-title {
+    display: inline-flex;
+    align-items: center;
+    line-height: 1.2;
+    transform: translateY(0.5px);
   }
   .sec-label::after {
     content: "";
@@ -929,7 +973,7 @@ function buildWebAppHtml(initialState) {
     </div>
     <div class="top-actions">
       <button class="chip-btn hidden" id="clearBtn">
-        <span>清理</span>
+        <span class="chip-label">清理</span>
         <span class="pill pill-sm" id="donePill">0</span>
       </button>
       <button class="icon-btn" id="refreshBtn" aria-label="同步">
@@ -950,7 +994,7 @@ function buildWebAppHtml(initialState) {
     </div>
     <div class="card-group" id="todoGroup"></div>
     <div class="sec-label hidden" id="doneHeader">
-      <span>已完成</span>
+      <span class="sec-title">已完成</span>
       <span class="pill pill-sm pill-muted" id="doneSecCount">0</span>
     </div>
     <div class="card-group" id="doneGroup"></div>
@@ -970,7 +1014,7 @@ function buildWebAppHtml(initialState) {
   <div class="sheet">
     <div class="sheet-head">
       <span>编辑便签</span>
-      <button class="chip-btn" id="closeSheetBtn">关闭</button>
+      <button class="sheet-close" id="closeSheetBtn">关闭</button>
     </div>
     <textarea id="editArea" placeholder="输入内容…"></textarea>
     <div class="sheet-btns">
@@ -1113,7 +1157,9 @@ function buildWebAppHtml(initialState) {
     checkBtn.className = "check-hit";
     var circle = document.createElement("span");
     circle.className = "check-circle";
-    circle.textContent = isDone ? "✓" : "";
+    if (isDone) {
+      circle.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+    }
     checkBtn.appendChild(circle);
     checkBtn.addEventListener("click", function () { toggleItem(item.recordId); });
 
