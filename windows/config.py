@@ -152,5 +152,6 @@ def set_autostart(enabled: bool) -> bool:
             f'WshShell.Run """{pythonw}"" ""{app_script}""", 0, False\n'
         )
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(vbs_content, encoding="utf-8")
+    # Windows Script Host requires UTF-16 LE for non-ASCII (Chinese) executable paths
+    target.write_text(vbs_content, encoding="utf-16")
     return True
