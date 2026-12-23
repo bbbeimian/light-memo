@@ -6,10 +6,11 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Paint
 import android.net.Uri
-import android.os.Handler
-import android.os.Looper
+import android.os.Build
 import android.widget.RemoteViews
+import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -27,7 +28,6 @@ class MemoWidgetProvider : AppWidgetProvider() {
         for (id in appWidgetIds) {
             renderWidget(context, appWidgetManager, id)
         }
-        // Trigger a silent background refresh when widget updates
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
@@ -63,7 +63,7 @@ class MemoWidgetProvider : AppWidgetProvider() {
         val target = items.firstOrNull { it.recordId == recordId } ?: return
         val newStatus = if (target.isDone) MemoConstants.STATUS_TODO else MemoConstants.STATUS_DONE
 
-        // 0ms optimistic local update right on Home Screen
+        // 0ms atomic optimistic update directly on Home Screen
         store.upsertItem(target.copy(status = newStatus))
         updateAllWidgets(context)
 
@@ -73,7 +73,6 @@ class MemoWidgetProvider : AppWidgetProvider() {
                 FeishuApi(store).updateMemo(recordId, status = newStatus)
                 updateAllWidgets(context)
             } catch (_: Exception) {
-                // Revert if network failed
                 store.upsertItem(target)
                 updateAllWidgets(context)
             } finally {
@@ -88,7 +87,6 @@ class MemoWidgetProvider : AppWidgetProvider() {
             updateAllWidgets(context, statusOverride = "请先点标题配置飞书同步")
             return
         }
-        // Immediate visual feedback so tapping the refresh icon is unmistakably responsive
         updateAllWidgets(context, statusOverride = "正在同步飞书…")
 
         val pendingResult = goAsync()
@@ -109,7 +107,35 @@ class MemoWidgetProvider : AppWidgetProvider() {
         const val ACTION_TOGGLE_ITEM = "com.feishumemo.app.ACTION_TOGGLE_ITEM"
         const val ACTION_REFRESH_WIDGET = "com.feishumemo.app.ACTION_REFRESH_WIDGET"
         const val EXTRA_RECORD_ID = "extra_record_id"
-        private val mainHandler = Handler(Looper.getMainLooper())
+
+        fun buildItemRemoteView(context: Context, item: MemoItem): RemoteViews {
+            val rv = RemoteViews(context.packageName, R.layout.widget_memo_item)
+            val iconRes = when {
+                item.isDone -> R.drawable.ic_check_done
+                item.pinned -> R.drawable.ic_check_pinned
+                else -> R.drawable.ic_check_todo
+            }
+            rv.setImageViewResource(R.id.item_check_icon, iconRes)
+            rv.setTextViewText(R.id.item_text, item.content)
+
+            val textColor = ContextCompat.getColor(
+                context,
+                if (item.isDone) R.color.widget_done else R.color.widget_text
+            )
+            rv.setTextColor(R.id.item_text, textColor)
+            val flags = if (item.isDone) {
+                Paint.STRIKE_THRU_TEXT_FLAG or Paint.ANTI_ALIAS_FLAG
+            } else {
+                Paint.ANTI_ALIAS_FLAG
+            }
+            rv.setInt(R.id.item_text, "setPaintFlags", flags)
+
+            val fillIn = Intent().apply {
+                putExtra(EXTRA_RECORD_ID, item.recordId)
+            }
+            rv.setOnClickFillInIntent(R.id.widget_item_row, fillIn)
+            return rv
+        }
 
         fun updateAllWidgets(context: Context, statusOverride: String? = null) {
             val appCtx = context.applicationContext
@@ -120,17 +146,10 @@ class MemoWidgetProvider : AppWidgetProvider() {
             for (id in ids) {
                 renderWidget(appCtx, mgr, id, statusOverride)
             }
-            mgr.notifyAppWidgetViewDataChanged(ids, R.id.widget_list)
-            // Follow-up notify prevents tablet launcher race between updateAppWidget and RemoteViewsService
-            mainHandler.postDelayed({
-                try {
-                    val freshIds = mgr.getAppWidgetIds(cn)
-                    if (freshIds.isNotEmpty()) {
-                        mgr.notifyAppWidgetViewDataChanged(freshIds, R.id.widget_list)
-                    }
-                } catch (_: Exception) {
-                }
-            }, 160L)
+            // Only needed on legacy Android 8-11; Android 12+ updates atomically via RemoteCollectionItems
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+                mgr.notifyAppWidgetViewDataChanged(ids, R.id.widget_list)
+            }
         }
 
         private fun renderWidget(
@@ -175,7 +194,7 @@ class MemoWidgetProvider : AppWidgetProvider() {
             views.setOnClickPendingIntent(R.id.widget_header_open, openAppPi)
             views.setOnClickPendingIntent(R.id.widget_empty, openAppPi)
 
-            // "+" button -> launch transparent QuickAddActivity bottom sheet
+            // "+" button -> launch full-width QuickAddActivity above IME keyboard
             val quickAddIntent = Intent(context, QuickAddActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             }
@@ -199,12 +218,23 @@ class MemoWidgetProvider : AppWidgetProvider() {
             )
             views.setOnClickPendingIntent(R.id.widget_refresh_btn, refreshPi)
 
-            // Bind RemoteViewsService to ListView
-            val serviceIntent = Intent(context, MemoWidgetService::class.java).apply {
-                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-                data = Uri.parse(toUri(Intent.URI_INTENT_SCHEME))
+            // Populate list atomically on Android 12+ (eliminates "Loading..." / stuck widget forever!)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val builder = RemoteViews.RemoteCollectionItems.Builder()
+                    .setHasStableIds(true)
+                    .setViewTypeCount(1)
+                for ((idx, item) in items.withIndex()) {
+                    val stableId = (item.recordId.hashCode().toLong() shl 16) or (idx.toLong() and 0xFFFFL)
+                    builder.addItem(stableId, buildItemRemoteView(context, item))
+                }
+                views.setRemoteAdapter(R.id.widget_list, builder.build())
+            } else {
+                val serviceIntent = Intent(context, MemoWidgetService::class.java).apply {
+                    putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+                    data = Uri.parse(toUri(Intent.URI_INTENT_SCHEME))
+                }
+                views.setRemoteAdapter(R.id.widget_list, serviceIntent)
             }
-            views.setRemoteAdapter(R.id.widget_list, serviceIntent)
             views.setEmptyView(R.id.widget_list, R.id.widget_empty)
 
             // Explicit PendingIntent template with FLAG_MUTABLE (Android 14/15 compliant)
