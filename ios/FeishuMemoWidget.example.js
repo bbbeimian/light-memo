@@ -463,7 +463,7 @@ function buildWidget(items, lastSync, errorMsg = null) {
         ? Font.mediumSystemFont(isSmall ? 12 : 13.5)
         : Font.regularSystemFont(isSmall ? 12 : 13.5);
       label.textColor = isDone ? doneColor : textColor;
-      label.lineLimit = 1;
+      label.lineLimit = isSmall && visible.length <= 3 ? 2 : 1;
 
       if (i < visible.length - 1) {
         widget.addSpacer(isLarge ? 7 : 6);
@@ -604,33 +604,67 @@ function buildWebAppHtml(initialState) {
   .dot.syncing { background: var(--accent); animation: pulse 1s infinite; }
   .dot.error { background: var(--danger); }
   @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
-  .title { font-size: 19px; font-weight: 700; letter-spacing: -0.2px; }
+  .title { font-size: 19px; font-weight: 700; letter-spacing: -0.2px; line-height: 1; }
   .pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 20px;
+    min-width: 20px;
+    padding: 0 7px;
+    border-radius: 999px;
     font-size: 12px;
     font-weight: 600;
-    padding: 2px 8px;
-    border-radius: 999px;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
     background: var(--accent-soft);
     color: var(--accent);
   }
+  .pill-sm {
+    height: 18px;
+    min-width: 18px;
+    padding: 0 6px;
+    font-size: 11px;
+  }
+  .pill-muted {
+    background: var(--border);
+    color: var(--muted);
+  }
   .top-actions { display: flex; align-items: center; gap: 8px; }
   .chip-btn {
-    border: none;
-    height: 32px;
-    padding: 0 11px;
+    border: 1px solid var(--border);
+    height: 34px;
+    padding: 0 8px 0 12px;
     border-radius: 999px;
     background: var(--card);
-    color: var(--muted);
+    color: var(--text);
     font-size: 12.5px;
     font-weight: 600;
+    line-height: 1;
     box-shadow: var(--shadow);
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: 6px;
     cursor: pointer;
   }
   .chip-btn:active { transform: scale(0.95); background: var(--card-pressed); }
-  .chip-btn.accent { color: var(--accent); background: var(--accent-soft); box-shadow: none; }
+  .icon-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: var(--shadow);
+    cursor: pointer;
+  }
+  .icon-btn svg { width: 17px; height: 17px; display: block; }
+  .icon-btn:active { transform: scale(0.93); background: var(--card-pressed); }
+  .icon-btn.spinning svg { animation: spin 0.9s linear infinite; }
+  @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
   .hidden { display: none !important; }
 
   /* 列表区 */
@@ -638,14 +672,16 @@ function buildWebAppHtml(initialState) {
     flex: 1;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
-    padding: 12px 14px 20px;
+    padding: 12px 16px 20px;
   }
   .sync-sub {
     font-size: 11.5px;
     color: var(--muted);
-    padding: 0 4px 10px;
+    padding: 0 2px 10px;
     display: flex;
+    align-items: center;
     justify-content: space-between;
+    line-height: 1;
   }
   .card-group {
     display: flex;
@@ -731,13 +767,21 @@ function buildWebAppHtml(initialState) {
   .pin-hit.active { color: var(--pin); opacity: 1; }
 
   .sec-label {
-    margin: 18px 6px 8px;
+    margin: 18px 2px 10px;
     font-size: 12px;
     font-weight: 600;
+    line-height: 1;
     color: var(--muted);
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    gap: 6px;
+  }
+  .sec-label::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+    margin-left: 2px;
   }
 
   .empty {
@@ -761,7 +805,7 @@ function buildWebAppHtml(initialState) {
 
   /* 底部单手输入栏 */
   .composer {
-    padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
     background: var(--header-bg);
     -webkit-backdrop-filter: blur(18px);
     backdrop-filter: blur(18px);
@@ -791,8 +835,9 @@ function buildWebAppHtml(initialState) {
     border: none;
     background: var(--accent);
     color: #FFF;
-    font-size: 20px;
-    font-weight: 600;
+    font-size: 21px;
+    font-weight: 500;
+    line-height: 1;
     flex-shrink: 0;
     display: inline-flex;
     align-items: center;
@@ -883,8 +928,18 @@ function buildWebAppHtml(initialState) {
       <span class="pill" id="todoPill">0</span>
     </div>
     <div class="top-actions">
-      <button class="chip-btn accent hidden" id="clearBtn">清理 (<span id="donePill">0</span>)</button>
-      <button class="chip-btn" id="refreshBtn">↻ 同步</button>
+      <button class="chip-btn hidden" id="clearBtn">
+        <span>清理</span>
+        <span class="pill pill-sm" id="donePill">0</span>
+      </button>
+      <button class="icon-btn" id="refreshBtn" aria-label="同步">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+          <path d="M3 3v5h5" />
+          <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+          <path d="M16 16h5v5" />
+        </svg>
+      </button>
     </div>
   </header>
 
@@ -896,6 +951,7 @@ function buildWebAppHtml(initialState) {
     <div class="card-group" id="todoGroup"></div>
     <div class="sec-label hidden" id="doneHeader">
       <span>已完成</span>
+      <span class="pill pill-sm pill-muted" id="doneSecCount">0</span>
     </div>
     <div class="card-group" id="doneGroup"></div>
     <div class="empty hidden" id="emptyBox">
@@ -978,6 +1034,7 @@ function buildWebAppHtml(initialState) {
     syncText: document.getElementById("syncText"),
     todoPill: document.getElementById("todoPill"),
     donePill: document.getElementById("donePill"),
+    doneSecCount: document.getElementById("doneSecCount"),
     clearBtn: document.getElementById("clearBtn"),
     refreshBtn: document.getElementById("refreshBtn"),
     todoGroup: document.getElementById("todoGroup"),
@@ -1005,6 +1062,7 @@ function buildWebAppHtml(initialState) {
 
   function setStatus(mode, text) {
     els.syncDot.className = "dot" + (mode === "syncing" ? " syncing" : mode === "error" ? " error" : "");
+    els.refreshBtn.classList.toggle("spinning", mode === "syncing");
     if (text) els.syncText.textContent = text;
   }
 
@@ -1035,6 +1093,7 @@ function buildWebAppHtml(initialState) {
 
     els.todoPill.textContent = String(todos.length);
     els.donePill.textContent = String(dones.length);
+    if (els.doneSecCount) els.doneSecCount.textContent = String(dones.length);
     els.clearBtn.classList.toggle("hidden", dones.length === 0);
     els.doneHeader.classList.toggle("hidden", dones.length === 0);
     els.emptyBox.classList.toggle("hidden", sorted.length > 0);
@@ -1386,6 +1445,12 @@ async function presentWebManager() {
 
   await wv.loadHTML(html);
   await wv.present(false);
+
+  // Push fresh widget snapshot immediately when closing the app sheet
+  try {
+    const latest = loadLocalCache();
+    Script.setWidget(buildWidget(latest.items, latest.lastSync));
+  } catch (_) {}
 }
 
 // ================= 主入口 =================
