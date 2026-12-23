@@ -296,6 +296,7 @@ class FeishuApi(private val store: MemoStore) {
         pinned: Boolean? = null
     ): MemoItem {
         val cfg = ensureReadyConfig()
+        val existing = store.loadItems().firstOrNull { it.recordId == recordId }
         val fields = JSONObject().apply {
             if (content != null) put(MemoConstants.FIELD_CONTENT, content.trim())
             if (status != null) put(MemoConstants.FIELD_STATUS, status)
@@ -308,7 +309,41 @@ class FeishuApi(private val store: MemoStore) {
             "/bitable/v1/apps/${cfg.appToken}/tables/${cfg.tableId}/records/$recordId",
             body
         )
-        val item = recordToItem(data.optJSONObject("record") ?: JSONObject())
+        // Feishu PUT /records/{id} only echoes updated fields; preserve untouched fields from cache.
+        val rec = data.optJSONObject("record") ?: JSONObject()
+        val recFields = rec.optJSONObject("fields") ?: JSONObject()
+        val item = MemoItem(
+            recordId = rec.optString("record_id", "").ifBlank { recordId },
+            content = when {
+                recFields.has(MemoConstants.FIELD_CONTENT) ->
+                    extractText(recFields.opt(MemoConstants.FIELD_CONTENT)).trim()
+                content != null -> content.trim()
+                else -> existing?.content.orEmpty()
+            },
+            status = when {
+                recFields.has(MemoConstants.FIELD_STATUS) ->
+                    extractText(recFields.opt(MemoConstants.FIELD_STATUS)).trim()
+                        .ifBlank { MemoConstants.STATUS_TODO }
+                status != null -> status
+                else -> existing?.status ?: MemoConstants.STATUS_TODO
+            },
+            pinned = when {
+                recFields.has(MemoConstants.FIELD_PINNED) ->
+                    recFields.optBoolean(MemoConstants.FIELD_PINNED, false)
+                pinned != null -> pinned
+                else -> existing?.pinned ?: false
+            },
+            createdAt = when {
+                recFields.has(MemoConstants.FIELD_CREATED_AT) ->
+                    recFields.optLong(
+                        MemoConstants.FIELD_CREATED_AT,
+                        existing?.createdAt ?: System.currentTimeMillis()
+                    )
+                rec.has("created_time") ->
+                    rec.optLong("created_time", existing?.createdAt ?: System.currentTimeMillis())
+                else -> existing?.createdAt ?: System.currentTimeMillis()
+            }
+        )
         store.upsertItem(item)
         return item
     }

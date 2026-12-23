@@ -279,8 +279,33 @@ async function updateMemo(recordId, fields) {
     `/bitable/v1/apps/${appToken}/tables/${tableId}/records/${recordId}`,
     { fields }
   );
-  const item = recordToItem(data.record || {});
+  // 飞书 PUT 接口仅回传本次更新的字段，需要与本地缓存合并以保留未改动字段
+  const rec = data.record || {};
+  const rf = rec.fields || {};
   const cache = loadLocalCache();
+  const prev = cache.items.find((x) => x.recordId === recordId) || {};
+  const hasField = (obj, k) => Object.prototype.hasOwnProperty.call(obj, k);
+  const item = {
+    recordId: rec.record_id || recordId,
+    content: hasField(rf, CONFIG.fields.content)
+      ? extractText(rf[CONFIG.fields.content]).trim()
+      : hasField(fields, CONFIG.fields.content)
+      ? String(fields[CONFIG.fields.content] || "").trim()
+      : prev.content || "",
+    status: hasField(rf, CONFIG.fields.status)
+      ? extractText(rf[CONFIG.fields.status]).trim() || CONFIG.statusValues.todo
+      : hasField(fields, CONFIG.fields.status)
+      ? String(fields[CONFIG.fields.status] || CONFIG.statusValues.todo)
+      : prev.status || CONFIG.statusValues.todo,
+    pinned: hasField(rf, CONFIG.fields.pinned)
+      ? Boolean(rf[CONFIG.fields.pinned])
+      : hasField(fields, CONFIG.fields.pinned)
+      ? Boolean(fields[CONFIG.fields.pinned])
+      : Boolean(prev.pinned),
+    createdAt: Number(
+      rf[CONFIG.fields.createdAt] || rec.created_time || prev.createdAt || Date.now()
+    ),
+  };
   const next = cache.items.map((x) => (x.recordId === recordId ? item : x));
   saveLocalCache(next, Date.now());
   return item;

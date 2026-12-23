@@ -177,23 +177,40 @@ class FeishuBitableClient:
             )
         return data.get("data") or {}
 
-    def _record_to_item(self, rec: dict[str, Any]) -> dict[str, Any]:
+    def _record_to_item(
+        self,
+        rec: dict[str, Any],
+        base: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
         fields = rec.get("fields") or {}
-        content = extract_text(fields.get(self.f_content)).strip()
-        raw_status = extract_text(fields.get(self.f_status)).strip()
-        status = raw_status if raw_status else self.s_todo
-        pinned = bool(fields.get(self.f_pinned, False))
+        if self.f_content in fields:
+            content = extract_text(fields.get(self.f_content)).strip()
+        else:
+            content = str((base or {}).get("content", "")).strip()
+
+        if self.f_status in fields:
+            raw_status = extract_text(fields.get(self.f_status)).strip()
+            status = raw_status if raw_status else self.s_todo
+        else:
+            status = str((base or {}).get("status") or self.s_todo)
+
+        if self.f_pinned in fields:
+            pinned = bool(fields.get(self.f_pinned, False))
+        else:
+            pinned = bool((base or {}).get("pinned", False))
 
         created_raw = fields.get(self.f_created_at)
         if created_raw is None:
-            created_raw = rec.get("created_time", 0)
+            created_raw = rec.get("created_time")
+        if created_raw is None:
+            created_raw = (base or {}).get("created_at", 0)
         try:
             created_at = int(created_raw)
         except (TypeError, ValueError):
-            created_at = 0
+            created_at = int((base or {}).get("created_at") or 0)
 
         return {
-            "record_id": rec.get("record_id", ""),
+            "record_id": rec.get("record_id") or (base or {}).get("record_id", ""),
             "content": content,
             "status": status,
             "pinned": pinned,
@@ -304,8 +321,13 @@ class FeishuBitableClient:
         content: str | None = None,
         status: str | None = None,
         pinned: bool | None = None,
+        existing: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        """Update one or more fields of an existing memo."""
+        """Update one or more fields of an existing memo.
+
+        Feishu's PUT /records/{id} returns only the modified fields in `record.fields`,
+        so we merge the partial response onto `existing` to avoid wiping untouched fields.
+        """
         fields: dict[str, Any] = {}
         if content is not None:
             fields[self.f_content] = content.strip()
@@ -319,7 +341,15 @@ class FeishuBitableClient:
         path = f"/bitable/v1/apps/{self.app_token}/tables/{self.table_id}/records/{record_id}"
         data = self._request("PUT", path, json_body={"fields": fields})
         record = data.get("record") or {}
-        return self._record_to_item(record)
+        merged_base = dict(existing or {})
+        merged_base.setdefault("record_id", record_id)
+        if content is not None:
+            merged_base["content"] = content.strip()
+        if status is not None:
+            merged_base["status"] = status
+        if pinned is not None:
+            merged_base["pinned"] = bool(pinned)
+        return self._record_to_item(record, base=merged_base)
 
     def archive_memos(self, record_ids: list[str]) -> int:
         """Batch-update completed memos to archived status (chunks of 500)."""
