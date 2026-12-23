@@ -47,12 +47,13 @@ class QuickAddActivity : AppCompatActivity() {
         val pinToggle = findViewById<TextView>(R.id.quick_pin_toggle)
         val sendBtn = findViewById<ImageButton>(R.id.quick_send_btn)
 
-        // Lift the full-width bottom sheet cleanly right above the IME keyboard (Android 15 safe)
+        // Lift the full-width rounded floating card cleanly above the IME keyboard with breathing room
+        val sidePadPx = (12 * resources.displayMetrics.density).toInt()
         ViewCompat.setOnApplyWindowInsetsListener(backdrop) { view, insets ->
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             val bottomInset = maxOf(ime.bottom, bars.bottom)
-            view.setPadding(bars.left, bars.top, bars.right, bottomInset)
+            view.setPadding(sidePadPx + bars.left, bars.top, sidePadPx + bars.right, bottomInset)
             insets
         }
         ViewCompat.requestApplyInsets(backdrop)
