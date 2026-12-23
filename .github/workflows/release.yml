@@ -1,0 +1,160 @@
+name: Release LightMemo
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Build Windows EXE
+    runs-on: windows-latest
+    env:
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: "utf-8"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: Build Windows executable
+        run: python build_exe.py
+
+      - name: Verify clean build and package UTF-8 ZIP
+        shell: python
+        run: |
+          import os, zipfile
+          from pathlib import Path
+
+          dist_dir = Path("dist") / "轻便签"
+          assert (dist_dir / "轻便签.exe").exists(), "Missing 轻便签.exe"
+          assert not (dist_dir / "config.json").exists(), "Unexpected config.json in clean build!"
+          assert not (dist_dir / "data" / "cache.json").exists(), "Unexpected cache.json in clean build!"
+
+          out_dir = Path("release-win")
+          out_dir.mkdir(exist_ok=True)
+          zip_path = out_dir / "LightMemo-Windows-x64.zip"
+          with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
+              for root, _, files in os.walk(dist_dir):
+                  for fn in files:
+                      full = Path(root) / fn
+                      rel = full.relative_to(dist_dir)
+                      zf.write(full, arcname=str(Path("LightMemo") / rel))
+          print(f"Packaged {zip_path} ({zip_path.stat().st_size / 1024 / 1024:.2f} MB)")
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: release-win/LightMemo-Windows-x64.zip
+          retention-days: 7
+
+  build-android:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Verify pre-installed Android SDK
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+
+      - name: Build Debug APK
+        working-directory: android
+        run: gradle assembleDebug --no-daemon
+
+      - name: Prepare APK artifact
+        run: |
+          mkdir -p release-apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk release-apk/LightMemo-轻便签.apk
+
+      - name: Upload Android artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-android
+          path: release-apk/LightMemo-轻便签.apk
+          retention-days: 7
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [build-windows, build-android]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download Windows artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: release-windows
+          path: release-assets
+
+      - name: Download Android artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: release-android
+          path: release-assets
+
+      - name: Include redacted iOS Scriptable template
+        run: cp ios/FeishuMemoWidget.example.js release-assets/FeishuMemoWidget.example.js
+
+      - name: Verify release assets
+        run: ls -lh release-assets
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cat << 'EOF' > release-notes.md
+          轻量、零服务器成本的个人跨端便签与桌面小组件，数据完全存储在你自己的飞书多维表格中，全端采用事件驱动同步，后台零轮询。
+
+          ### 下载说明
+
+          | 平台 | 文件 | 使用方式 |
+          | :--- | :--- | :--- |
+          | **Windows** | `LightMemo-Windows-x64.zip` | 解压后直接运行 `轻便签.exe`（保持与 `_internal` 同目录），点击右上角 `⚙` 填入飞书配置即可 |
+          | **Android** | `LightMemo-轻便签.apk` | 安装后点击右上角 `⚙` 配置（支持粘贴 Windows 的 `config.json` 一键导入），长按桌面添加「轻便签」小组件 |
+          | **iOS** | `FeishuMemoWidget.example.js` | 复制到 Scriptable，填写顶部 `CONFIG` 即可添加桌面小组件并点击运行管理界面 |
+
+          ### 核心特性
+
+          - **Windows 桌面便签**：贴附桌面（`Win+D` 不消失）与临时置顶切换、任务栏固定、`Alt+Q` 全局唤起、8 边自由缩放与屏幕边界防移出、5 套情景配色、不透明度与默认启动尺寸自定义、开机无黑框自启动
+          - **Android 原生应用与桌面小组件**：小组件内直接勾选待办、点击 `+` 唤起悬浮快记卡片、一键手动刷新；应用内支持快速新增、编辑、置顶、归档已完成
+          - **iOS Scriptable 小组件与交互页**：自适应深浅色的 2×2 / 4×2 桌面小组件，点击 `+` 原生弹窗速记，点击组件打开卡片式管理界面
+          - **纯事件驱动同步**：默认关闭定时轮询，仅在打开、唤起、切回窗口或手动刷新时同步飞书，省电且实时
+
+          > 飞书多维表格建表字段与权限配置步骤详见项目 [README](https://github.com/bbbeimian/light-memo#readme)。
+          EOF
+
+          gh release create "$TAG" \
+            release-assets/LightMemo-Windows-x64.zip \
+            release-assets/LightMemo-轻便签.apk \
+            release-assets/FeishuMemoWidget.example.js \
+            --title "LightMemo $TAG" \
+            --notes-file release-notes.md
